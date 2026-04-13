@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Detective: Story Cases</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+        :root {
+            --noir-bg: #09090b;
+            --case-folder: #e5e0d8;
+            --ink: #1c1917;
+            --accent-red: #991b1b;
+        }
+
+        body {
+            background-color: var(--noir-bg);
+            color: white;
+            font-family: 'Courier Prime', monospace;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .case-folder {
+            background-color: var(--case-folder);
+            color: var(--ink);
+            box-shadow: 10px 10px 0px rgba(0,0,0,0.5);
+            border-radius: 4px 40px 4px 4px;
+        }
+
+        .evidence-card {
+            transition: all 0.2s ease-in-out;
+            position: relative;
+            background: #18181b;
+            border: 1px solid #27272a;
+        }
+
+        .evidence-card.eliminated::after {
+            content: '✘';
+            position: absolute;
+            inset: 0;
+            background: rgba(153, 27, 27, 0.4);
+            color: #ef4444;
+            font-size: 6rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-left-color: #ffffff;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .countdown-large {
+            font-size: 10rem;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: -0.05em;
+            text-shadow: 0 0 30px rgba(255,255,255,0.1);
+        }
+
+        .chat-container {
+            scrollbar-width: thin;
+            scrollbar-color: #3f3f46 #09090b;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- APP CONTAINER -->
+    <div id="app" class="flex-grow flex flex-col p-4 md:p-8 max-w-7xl mx-auto w-full">
+        
+        <!-- 1. MAIN MENU -->
+        <div id="main-menu" class="flex-grow flex flex-col items-center justify-center space-y-10">
+            <div class="text-center">
+                <h1 class="text-5xl md:text-7xl font-bold tracking-tighter uppercase mb-4">AI Detective</h1>
+                <div class="h-1 w-32 bg-white mx-auto"></div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-5xl">
+                <button onclick="initiateCase('teacher')" class="case-folder p-8 text-left hover:-rotate-1 transition-transform group relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-2 opacity-10 text-4xl">FILE #1</div>
+                    <h2 class="text-3xl font-bold mb-4">The New Teacher</h2>
+                    <p class="text-sm leading-relaxed">A mystery faculty member has arrived. Identify them before they blend in.</p>
+                </button>
+
+                <button onclick="initiateCase('egg')" class="case-folder p-8 text-left hover:rotate-1 transition-transform group relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-2 opacity-10 text-4xl">FILE #2</div>
+                    <h2 class="text-3xl font-bold mb-4">The Egg Heist</h2>
+                    <p class="text-sm leading-relaxed">Someone broke into the coop. Track down the animal culprit.</p>
+                </button>
+
+                <button onclick="initiateCase('gym')" class="case-folder p-8 text-left hover:-rotate-1 transition-transform group relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-2 opacity-10 text-4xl">FILE #3</div>
+                    <h2 class="text-3xl font-bold mb-4">Gym Disaster</h2>
+                    <p class="text-sm leading-relaxed">The locker room is a wreck. Which sports club left the mess?</p>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. LOADING SCREEN -->
+        <div id="loading-screen" class="hidden fixed inset-0 bg-black z-[100] flex flex-col items-center justify-center">
+            <div class="loader mb-6"></div>
+            <h2 id="loading-text" class="text-2xl font-bold tracking-widest uppercase">Initializing Evidence...</h2>
+            <p id="loading-progress" class="text-zinc-500 mt-2">Connecting to witness satellite (0/10)</p>
+        </div>
+
+        <!-- 3. BRIEFING & COUNTDOWN INTERFACE -->
+        <div id="briefing-overlay" class="hidden fixed inset-0 bg-black z-[90] flex flex-col items-center justify-center p-6">
+            <div class="max-w-3xl w-full flex flex-col items-center">
+                <div class="case-folder p-10 w-full mb-12">
+                    <h2 class="text-4xl font-bold uppercase mb-8 border-b-2 border-zinc-900 pb-4">Briefing: Investigation Protocol</h2>
+                    <div class="space-y-6 text-lg">
+                        <div class="flex items-start gap-4">
+                            <span class="bg-zinc-900 text-white w-8 h-8 flex items-center justify-center font-bold shrink-0">1</span>
+                            <p>You only have <span class="font-bold underline">two choices</span> to ask the witness using the preset buttons provided.</p>
+                        </div>
+                        <div class="flex items-start gap-4">
+                            <span class="bg-zinc-900 text-white w-8 h-8 flex items-center justify-center font-bold shrink-0">2</span>
+                            <p>After your two choices are used, you must <span class="font-bold underline">write your own sentence</span> to continue the interrogation.</p>
+                        </div>
+                        <div class="bg-zinc-300 p-4 mt-4 italic text-sm">
+                            The witness is waiting. The clock starts when the countdown hits zero.
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="text-center">
+                    <p class="text-zinc-500 uppercase tracking-widest font-bold mb-4">Round Begins In</p>
+                    <div id="countdown-display" class="countdown-large">10</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. GAME VIEW -->
+        <div id="game-view" class="hidden flex-grow flex flex-col lg:flex-row gap-8 h-full">
+            <!-- Left: Evidence Grid -->
+            <div class="flex-grow lg:w-2/3">
+                <div class="flex justify-between items-start mb-6 border-b border-zinc-800 pb-4">
+                    <div>
+                        <h2 id="view-title" class="text-3xl font-bold uppercase">Case Title</h2>
+                        <p id="view-desc" class="text-zinc-500 italic">Description...</p>
+                    </div>
+                    <div class="flex flex-col items-end gap-2">
+                        <div class="bg-zinc-800 px-4 py-2 rounded flex items-center gap-3">
+                            <span class="text-[10px] text-zinc-400 font-bold uppercase">Timer</span>
+                            <span id="game-timer" class="font-mono text-xl text-white">00:00</span>
+                        </div>
+                        <div class="bg-zinc-800 px-4 py-1 rounded flex items-center gap-3">
+                            <span class="text-[10px] text-zinc-400 font-bold uppercase">Clicks</span>
+                            <span id="click-status" class="font-bold text-white">2 LEFT</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="evidence-board" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+                    <!-- Cards injected here -->
+                </div>
+            </div>
+
+            <!-- Right: Sidebar -->
+            <div class="lg:w-1/3 flex flex-col gap-4">
+                <div class="flex-grow bg-zinc-900 border border-zinc-800 rounded-lg p-4 flex flex-col min-h-[500px]">
+                    <div class="text-xs font-bold text-zinc-500 uppercase mb-4 border-b border-zinc-800 pb-2">Interrogation Log</div>
+                    
+                    <div id="chat-history" class="flex-grow overflow-y-auto chat-container space-y-4 pr-2 mb-4">
+                        <div class="bg-zinc-800/50 p-3 rounded text-sm italic text-zinc-400">
+                            The room is cold. The witness avoids eye contact.
+                        </div>
+                    </div>
+
+                    <!-- Input Areas -->
+                    <div id="input-zone">
+                        <!-- Phase 1 -->
+                        <div id="preset-zone" class="space-y-2">
+                            <p class="text-[10px] text-zinc-500 font-bold uppercase">Guided Interrogation</p>
+                            <div id="preset-btns" class="grid grid-cols-1 gap-2">
+                                <!-- Buttons injected here -->
+                            </div>
+                        </div>
+
+                        <!-- Phase 2 -->
+                        <div id="manual-zone" class="hidden space-y-2">
+                            <p class="text-[10px] text-zinc-500 font-bold uppercase">Manual Questioning</p>
+                            <div class="flex gap-2">
+                                <input type="text" id="chat-input" placeholder="Type your question..." class="flex-grow bg-zinc-800 border border-zinc-700 rounded px-4 py-3 text-sm focus:ring-1 focus:ring-white outline-none">
+                                <button onclick="handleManualAsk()" class="bg-white text-black font-bold px-6 py-2 rounded hover:bg-zinc-200 uppercase text-xs">Ask</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-zinc-900 border border-zinc-800 rounded-lg p-4">
+                    <p class="text-[10px] text-zinc-500 font-bold uppercase mb-2">Identify Suspect</p>
+                    <div class="flex gap-2">
+                        <select id="accusation-list" class="flex-grow bg-zinc-800 border border-zinc-700 rounded px-3 py-2 text-sm outline-none">
+                            <option value="">Select Target...</option>
+                        </select>
+                        <button onclick="commitAccusation()" class="bg-red-700 text-white px-4 py-2 rounded font-bold uppercase text-xs hover:bg-red-600">Accuse</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. FINAL RESULT MODAL -->
+        <div id="result-modal" class="hidden fixed inset-0 bg-black/95 z-[150] flex items-center justify-center p-4">
+            <div class="case-folder max-w-lg w-full p-10 flex flex-col items-center text-center">
+                <div id="res-icon" class="text-7xl mb-6"></div>
+                <h2 id="res-header" class="text-4xl font-bold uppercase mb-2">Case Outcome</h2>
+                <div class="bg-zinc-900 text-white px-6 py-2 rounded-full font-mono text-xl mb-6" id="res-time">00:00</div>
+                
+                <p id="res-body" class="mb-8 leading-relaxed text-lg italic"></p>
+                
+                <div class="w-full bg-white/20 p-6 rounded mb-8">
+                    <p class="text-xs uppercase font-bold opacity-60 mb-2">Actual Culprit</p>
+                    <img id="res-img" src="" class="w-32 h-32 mx-auto object-contain rounded-lg mb-2">
+                    <p id="res-name" class="text-2xl font-bold uppercase"></p>
+                </div>
+
+                <button onclick="backToMenu()" class="w-full bg-zinc-900 text-white font-bold py-4 rounded hover:bg-black uppercase tracking-widest">Close Case File</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const apiKey = "";
+        const GEMINI_MODEL = "gemini-2.5-flash-preview-09-2025";
+        const IMAGEN_MODEL = "imagen-4.0-generate-001";
+
+        const SCENARIOS = {
+            teacher: {
+                title: "The New Teacher",
+                desc: "Identify the mystery faculty member among the ten staff suspects.",
+                pronoun: "they",
+                suspects: [
+                    { name: "Mr. Arthur", traits: "brown hair, glasses, blue eyes, beard", prompt: "Clay-morphism 3D man, brown hair, round glasses, blue eyes, thick beard, portrait, neutral gray background" },
+                    { name: "Ms. Elena", traits: "blonde hair, red glasses, green eyes", prompt: "Clay-morphism 3D woman, long blonde hair, red designer glasses, green eyes, portrait, neutral gray background" },
+                    { name: "Dr. Silas", traits: "bald, goatee, brown eyes, jewelry", prompt: "Clay-morphism 3D man, bald, small goatee, brown eyes, gold necklace, portrait, neutral gray background" },
+                    { name: "Mrs. Gale", traits: "grey hair, earrings, blue eyes", prompt: "Clay-morphism 3D woman, short grey hair, silver earrings, blue eyes, portrait, neutral gray background" },
+                    { name: "Mr. Tuan", traits: "black hair, mustache, brown eyes", prompt: "Clay-morphism 3D man, neat black hair, mustache, brown eyes, portrait, neutral gray background" },
+                    { name: "Ms. Zara", traits: "purple hair, glasses, brown eyes", prompt: "Clay-morphism 3D woman, short purple hair, glasses, brown eyes, portrait, neutral gray background" },
+                    { name: "Coach Dan", traits: "buzz cut, clean shaven, green eyes", prompt: "Clay-morphism 3D man, buzz cut, athletic, green eyes, portrait, neutral gray background" },
+                    { name: "Ms. Hina", traits: "black bun hair, necklace, brown eyes", prompt: "Clay-morphism 3D woman, black hair in bun, pearl necklace, brown eyes, portrait, neutral gray background" },
+                    { name: "Prof. Leo", traits: "white hair, glasses, blue eyes", prompt: "Clay-morphism 3D man, long white hair, scholar glasses, blue eyes, portrait, neutral gray background" },
+                    { name: "Mr. Reed", traits: "red hair, beard, brown eyes", prompt: "Clay-morphism 3D man, messy red hair, full beard, brown eyes, portrait, neutral gray background" }
+                ],
+                presets: ["Does the teacher have glasses?", "Does the teacher have facial hair?", "Does the teacher have blue eyes?", "Is the teacher's hair blonde?"]
+            },
+            egg: {
+                title: "The Egg Heist",
+                desc: "A farm animal has broken into the coop. Track the thief.",
+                pronoun: "the animal",
+                suspects: [
+                    { name: "Cat", traits: "fur, whiskers, small ears", prompt: "Clay-morphism 3D cat, orange tabby, whiskers, neutral gray background" },
+                    { name: "Fox", traits: "fur, bushy tail, pointy ears", prompt: "Clay-morphism 3D fox, orange fur, bushy tail, neutral gray background" },
+                    { name: "Cow", traits: "fur, horns, spots", prompt: "Clay-morphism 3D cow, black and white spots, small horns, neutral gray background" },
+                    { name: "Chicken", traits: "feathers, beak, red comb", prompt: "Clay-morphism 3D chicken, white feathers, red comb, neutral gray background" },
+                    { name: "Duck", traits: "feathers, beak, orange feet", prompt: "Clay-morphism 3D duck, yellow, orange beak, neutral gray background" },
+                    { name: "Kangaroo", traits: "fur, pouch, big tail", prompt: "Clay-morphism 3D kangaroo, brown, pouch, neutral gray background" },
+                    { name: "Snake", traits: "scales, long body, no legs", prompt: "Clay-morphism 3D snake, green, scales, neutral gray background" },
+                    { name: "Crocodile", traits: "scales, sharp teeth, tail", prompt: "Clay-morphism 3D crocodile, green, bumpy skin, neutral gray background" },
+                    { name: "Monkey", traits: "fur, long tail, brown", prompt: "Clay-morphism 3D monkey, brown fur, long tail, neutral gray background" },
+                    { name: "Dog", traits: "fur, floppy ears, tail", prompt: "Clay-morphism 3D dog, golden retriever style, neutral gray background" }
+                ],
+                presets: ["Does the animal have fur?", "Does the animal have scales?", "Does the animal have a tail?", "Does the animal have feathers?"]
+            },
+            gym: {
+                title: "Gym Disaster",
+                desc: "Which sports club trashed the sports room?",
+                pronoun: "the club",
+                suspects: [
+                    { name: "Football", traits: "balls, grass, boots", prompt: "Clay-morphism 3D soccer ball and cleats, neutral gray background" },
+                    { name: "Basketball", traits: "balls, orange, hoop", prompt: "Clay-morphism 3D basketball and hoop, neutral gray background" },
+                    { name: "Hockey", traits: "sticks, ice, puck", prompt: "Clay-morphism 3D hockey stick and puck, neutral gray background" },
+                    { name: "Ski", traits: "snow, goggles, boots", prompt: "Clay-morphism 3D skis and winter goggles, neutral gray background" },
+                    { name: "Chess", traits: "board, pieces, wood", prompt: "Clay-morphism 3D chess pieces on board, neutral gray background" },
+                    { name: "Cricket", traits: "bat, ball, white", prompt: "Clay-morphism 3D cricket bat and red ball, neutral gray background" },
+                    { name: "Baseball", traits: "bat, ball, mitt", prompt: "Clay-morphism 3D baseball bat and glove, neutral gray background" },
+                    { name: "Tennis", traits: "racket, yellow ball, net", prompt: "Clay-morphism 3D tennis racket and yellow ball, neutral gray background" },
+                    { name: "Swimming", traits: "water, goggles, towel", prompt: "Clay-morphism 3D swim goggles and blue water, neutral gray background" },
+                    { name: "Archery", traits: "bow, arrow, target", prompt: "Clay-morphism 3D bow and arrow with target, neutral gray background" }
+                ],
+                presets: ["Does the club use balls?", "Does the club use sticks or bats?", "Does the club use goggles?", "Does the club use a board?"]
+            }
+        };
+
+        let state = {
+            scenario: null,
+            culprit: null,
+            suspects: [],
+            clicks: 2,
+            start: 0,
+            interval: null,
+            timerStr: "00:00"
+        };
+
+        async function apiCall(url, body) {
+            let delay = 1000;
+            for (let i = 0; i < 5; i++) {
+                try {
+                    const res = await fetch(`${url}?key=${apiKey}`, {
+                        method: 'POST',
+                        body: JSON.stringify(body)
+                    });
+                    if (!res.ok) throw new Error("API Failure");
+                    return await res.json();
+                } catch (e) {
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+            throw new Error("API Timeout");
+        }
+
+        async function initiateCase(type) {
+            state.scenario = SCENARIOS[type];
+            state.culprit = state.scenario.suspects[Math.floor(Math.random() * 10)];
+            state.suspects = [];
+            state.clicks = 2;
+
+            document.getElementById('main-menu').classList.add('hidden');
+            document.getElementById('loading-screen').classList.remove('hidden');
+            
+            const progress = document.getElementById('loading-progress');
+            
+            try {
+                for(let i=0; i < state.scenario.suspects.length; i++) {
+                    progress.innerText = `Visualizing Evidence (${i+1}/10)`;
+                    const s = state.scenario.suspects[i];
+                    const data = await apiCall(`https://generativelanguage.googleapis.com/v1beta/models/${IMAGEN_MODEL}:predict`, {
+                        instances: { prompt: s.prompt },
+                        parameters: { sampleCount: 1 }
+                    });
+                    state.suspects.push({
+                        ...s,
+                        img: `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`
+                    });
+                }
+            } catch (e) {
+                // Fallback
+                state.suspects = state.scenario.suspects.map(s => ({ ...s, img: "https://via.placeholder.com/300/333/fff?text=Suspect" }));
+            }
+
+            document.getElementById('loading-screen').classList.add('hidden');
+            triggerCountdown();
+        }
+
+        function triggerCountdown() {
+            const overlay = document.getElementById('briefing-overlay');
+            const display = document.getElementById('countdown-display');
+            overlay.classList.remove('hidden');
+            
+            let time = 10;
+            display.innerText = time;
+            
+            const cd = setInterval(() => {
+                time--;
+                display.innerText = time;
+                if (time <= 0) {
+                    clearInterval(cd);
+                    overlay.classList.add('hidden');
+                    readyGame();
+                }
+            }, 1000);
+        }
+
+        function readyGame() {
+            const grid = document.getElementById('evidence-board');
+            const btns = document.getElementById('preset-btns');
+            const list = document.getElementById('accusation-list');
+            
+            grid.innerHTML = '';
+            btns.innerHTML = '';
+            list.innerHTML = '<option value="">Select Target...</option>';
+            
+            document.getElementById('view-title').innerText = state.scenario.title;
+            document.getElementById('view-desc').innerText = state.scenario.desc;
+            document.getElementById('click-status').innerText = `${state.clicks} LEFT`;
+            document.getElementById('chat-history').innerHTML = `<div class="bg-zinc-800/50 p-3 rounded text-sm italic text-zinc-400">The witness is ready. Proceed.</div>`;
+
+            state.suspects.forEach(s => {
+                // Board
+                const card = document.createElement('div');
+                card.className = 'evidence-card p-2 rounded cursor-pointer group';
+                card.innerHTML = `
+                    <img src="${s.img}" class="w-full h-32 object-contain bg-black rounded mb-2">
+                    <p class="text-[10px] font-bold text-center uppercase tracking-widest truncate">${s.name}</p>
+                `;
+                card.onclick = () => card.classList.toggle('eliminated');
+                grid.appendChild(card);
+
+                // Select
+                const opt = document.createElement('option');
+                opt.value = s.name;
+                opt.innerText = s.name;
+                list.appendChild(opt);
+            });
+
+            state.scenario.presets.forEach(p => {
+                const b = document.createElement('button');
+                b.className = "w-full text-left bg-zinc-800 p-3 rounded text-xs hover:bg-zinc-700 border border-zinc-700 transition-colors";
+                b.innerText = p;
+                b.onclick = () => handleAsk(p);
+                btns.appendChild(b);
+            });
+
+            document.getElementById('game-view').classList.remove('hidden');
+            startGlobalTimer();
+        }
+
+        function startGlobalTimer() {
+            state.start = Date.now();
+            state.interval = setInterval(() => {
+                const diff = Math.floor((Date.now() - state.start) / 1000);
+                const m = Math.floor(diff/60).toString().padStart(2, '0');
+                const s = (diff%60).toString().padStart(2, '0');
+                state.timerStr = `${m}:${s}`;
+                document.getElementById('game-timer').innerText = state.timerStr;
+            }, 1000);
+        }
+
+        async function handleAsk(q) {
+            if (state.clicks <= 0) return;
+            
+            addChat("You", q);
+            state.clicks--;
+            document.getElementById('click-status').innerText = `${state.clicks} LEFT`;
+            
+            if (state.clicks === 0) {
+                document.getElementById('preset-zone').classList.add('hidden');
+                document.getElementById('manual-zone').classList.remove('hidden');
+            }
+
+            const ans = await fetchWitnessResponse(q);
+            addChat("Witness", ans);
+        }
+
+        async function handleManualAsk() {
+            const input = document.getElementById('chat-input');
+            const q = input.value.trim();
+            if(!q) return;
+            
+            input.value = '';
+            addChat("You", q);
+            const ans = await fetchWitnessResponse(q);
+            addChat("Witness", ans);
+        }
+
+        async function fetchWitnessResponse(query) {
+            const prompt = `CULPRIT: ${state.culprit.name}. TRAITS: ${state.culprit.traits}. SCENARIO PRONOUN: ${state.scenario.pronoun}. 
+            RULE: Answer strictly: "Yes/No, [pronoun] [does/doesn't] have [feature]". No conversation. No hints.`;
+            
+            try {
+                const data = await apiCall(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+                    contents: [{ parts: [{ text: query }] }],
+                    systemInstruction: { parts: [{ text: prompt }] }
+                });
+                return data.candidates[0].content.parts[0].text;
+            } catch (e) {
+                return "The witness looks away silently...";
+            }
+        }
+
+        function addChat(sender, text) {
+            const box = document.getElementById('chat-history');
+            const div = document.createElement('div');
+            div.className = "flex flex-col " + (sender === "You" ? "items-end" : "items-start");
+            div.innerHTML = `
+                <span class="text-[8px] font-bold uppercase mb-1 ${sender === 'You' ? 'text-zinc-500' : 'text-blue-500'}">${sender}</span>
+                <p class="${sender === 'You' ? 'bg-zinc-800' : 'bg-zinc-700/40'} p-3 rounded-lg text-xs max-w-[90%]">${text}</p>
+            `;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function commitAccusation() {
+            const val = document.getElementById('accusation-list').value;
+            if(!val) return;
+
+            clearInterval(state.interval);
+            const isWin = val === state.culprit.name;
+            
+            document.getElementById('res-icon').innerText = isWin ? "🏆" : "☠️";
+            document.getElementById('res-header').innerText = isWin ? "Case Solved" : "Miscarriage of Justice";
+            document.getElementById('res-header').style.color = isWin ? "#15803d" : "#b91c1c";
+            document.getElementById('res-time').innerText = state.timerStr;
+            document.getElementById('res-body').innerText = isWin ? 
+                `Excellent work detective. You apprehended ${val} in record time.` :
+                `The wrong suspect was apprehended. ${val} is innocent. The real culprit was ${state.culprit.name}.`;
+            
+            document.getElementById('res-name').innerText = state.culprit.name;
+            document.getElementById('res-img').src = state.culprit.img;
+            
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        function backToMenu() {
+            location.reload(); // Simple reset
+        }
+    </script>
+</body>
+</html>
